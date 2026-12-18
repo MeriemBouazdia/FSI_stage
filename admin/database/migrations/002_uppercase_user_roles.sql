@@ -1,0 +1,3 @@
+-- The application database already uses the PostgreSQL enum user_role
+-- with ADMIN, STUDENT, SUPERVISOR, and RESPONSABLE values.
+-- No migration is required for existing uppercase enum roles.

@@ -1,0 +1,5 @@
+-- Création du premier administrateur :
+-- 1) Créer un compte étudiant depuis l'interface (ou /api/auth/register).
+-- 2) Puis promouvoir ce compte en administrateur avec la commande suivante :
+-- UPDATE users SET role = 'ADMIN' WHERE email = 'votre.email@univ.dz';
+-- Ne jamais enregistrer un mot de passe en clair dans cette base.

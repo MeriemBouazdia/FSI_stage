@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body { @apply bg-paper text-ink; }
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+:root { --sp-accent: #4338ca; color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="dark"] body { background: #0f172a; color: #e2e8f0; }
+:root[data-theme="dark"] .bg-white { background-color: #1e293b !important; }
+:root[data-theme="dark"] .bg-paper { background-color: #0f172a !important; }
+:root[data-theme="dark"] .text-slate-900, :root[data-theme="dark"] .text-slate-800 { color: #f1f5f9 !important; }
+:root[data-theme="dark"] .text-slate-700, :root[data-theme="dark"] .text-slate-600 { color: #cbd5e1 !important; }
+:root[data-theme="dark"] .border-slate-200, :root[data-theme="dark"] .border-slate-100 { border-color: #334155 !important; }
+:root[data-theme="dark"] .bg-slate-50 { background-color: #172554 !important; }
+:root[data-theme="dark"] input, :root[data-theme="dark"] select, :root[data-theme="dark"] textarea { background-color: #0f172a; color: #e2e8f0; border-color: #475569; }
+:root[data-theme="dark"] .bg-brand { background-color: var(--sp-accent) !important; }
+:root[data-theme="dark"] .text-indigo-600, :root[data-theme="dark"] .text-indigo-700 { color: #a5b4fc !important; }
+:root[data-theme="dark"] .bg-indigo-700 { background-color: var(--sp-accent) !important; }
+:root[data-compact="true"] main { padding: 1rem; }
+:root[data-compact="true"] article, :root[data-compact="true"] section { scroll-margin: 1rem; }
+
+/* Menu latéral (tiroir) : animation d'ouverture */
+@keyframes sp-slide-in { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes sp-fade { from { opacity: 0; } to { opacity: 1; } }
+.sp-drawer { animation: sp-slide-in .2s ease-out; }
+.sp-backdrop { animation: sp-fade .2s ease-out; }
+[dir="rtl"] .sp-drawer { animation-name: sp-slide-in-rtl; }
+@keyframes sp-slide-in-rtl { from { transform: translateX(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sp-drawer, .sp-backdrop { animation: none; } }
+
+/* Survols en mode sombre */
+:root[data-theme="dark"] .hover\:bg-slate-100:hover, :root[data-theme="dark"] .focus\:bg-slate-100:focus { background-color: #334155; }
+:root[data-theme="dark"] .bg-slate-100 { background-color: #334155; color: #e2e8f0; }
+:root[data-theme="dark"] .text-slate-500 { color: #94a3b8; }
+:root[data-theme="dark"] .border-slate-200 { border-color: #334155 !important; }
