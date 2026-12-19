@@ -1,49 +1,22 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { authService } from "../services/authService";
-
+import { goToLogin, logout as endSession } from "../../../../shared/auth-client.mjs";
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
-
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("user") || "null"); }
-    catch { localStorage.removeItem("user"); return null; }
-  });
-  const [authReady, setAuthReady] = useState(() => !localStorage.getItem("token"));
-
-  const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    setUser(null);
-  };
-
-  useEffect(() => {
-    const handleUnauthorized = () => logout();
-    window.addEventListener("stagepro:unauthorized", handleUnauthorized);
-    if (localStorage.getItem("token")) {
-      authService.me()
-        .then((freshUser) => {
-          localStorage.setItem("user", JSON.stringify(freshUser));
-          setUser(freshUser);
-        })
-        .catch(() => logout())
-        .finally(() => setAuthReady(true));
-    }
-    return () => window.removeEventListener("stagepro:unauthorized", handleUnauthorized);
-  }, []);
-
-  const save = ({ token, user }) => {
-    localStorage.setItem("token", token);
-    localStorage.setItem("user", JSON.stringify(user));
-    setUser(user);
-    return user;
-  };
-  const login = async (email, password, role) => save(await authService.login(email, password, role));
-  const register = async (data) => save(await authService.register(data));
-  const updateProfile = async (data) => {
-    const u = await authService.updateProfile(user.id, data);
-    localStorage.setItem("user", JSON.stringify(u));
-    setUser(u);
-  };
-  return <AuthContext.Provider value={{ user, authReady, login, register, updateProfile, logout }}>{children}</AuthContext.Provider>;
+  const [user,setUser]=useState(null);
+  const [authReady,setAuthReady]=useState(false);
+  const logout=async()=>{ await endSession(); setUser(null); goToLogin(); };
+  useEffect(()=>{
+    let active=true;
+    for(const key of ['token','user','encadreur_token','encadreur_user','currentUser']) localStorage.removeItem(key);
+    const unauthorized=()=>{setUser(null);goToLogin();};
+    window.addEventListener('stagepro:unauthorized',unauthorized);
+    authService.me().then(u=>{if(active)setUser(u)}).catch(()=>{}).finally(()=>{if(active)setAuthReady(true)});
+    return ()=>{active=false;window.removeEventListener('stagepro:unauthorized',unauthorized)};
+  },[]);
+  const login=async(email,password)=>{const {user}=await authService.login(email,password);setUser(user);return user};
+  const register=async(data)=>{const {user}=await authService.register(data);setUser(user);return user};
+  const updateProfile=async(data)=>setUser(await authService.updateProfile(user.id,data));
+  return <AuthContext.Provider value={{user,authReady,login,register,updateProfile,logout}}>{children}</AuthContext.Provider>;
 }

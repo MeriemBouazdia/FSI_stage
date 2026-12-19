@@ -14,11 +14,11 @@ export default function StageCard({ stage, role, onDelete, onToggle }) {
       <p className="text-sm text-slate-600">{stage.domaine} · {stage.type} · {stage.duree} · {stage.places} place(s)</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Link to={`/stages/${stage.id}`} className={LINK}>Voir le détail</Link>
-        {role === "admin" && <Link to={`/stages/${stage.id}/edit`} className={LINK}>Modifier</Link>}
-        {role === "admin" && (
+        {["admin","responsable"].includes(role) && <Link to={`/stages/${stage.id}/edit`} className={LINK}>Modifier</Link>}
+        {["admin","responsable"].includes(role) && (
           <Button variant="outline" onClick={() => onToggle(stage)}>{open ? "Clôturer" : "Rouvrir"}</Button>
         )}
-        {role === "admin" && <Button variant="danger" onClick={() => onDelete(stage)}>Supprimer</Button>}
+        {["admin","responsable"].includes(role) && <Button variant="danger" onClick={() => onDelete(stage)}>Annuler l’offre</Button>}
       </div>
     </li>
   );

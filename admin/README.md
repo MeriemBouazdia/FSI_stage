@@ -78,3 +78,6 @@ Les téléchargements des modèles nécessitent une authentification et ne rév�
 ### Compatibilité des schémas et numérotation documentaire
 
 Le schéma PostgreSQL observé sur l'installation active utilise des identifiants entiers (`users.user_id`, `students.student_id`). Le fichier `database/schema.sql` décrit une variante antérieure avec des identifiants UUID (`users.id`, `student_profiles`) et ne doit pas être rejoué sur cette base existante. La migration documentaire `003_document_number_integrity.sql` est additive : elle conserve les numéros et distributions existants, enregistre l'année académique au moment de l'attribution et impose l'unicité du numéro ainsi que de la paire étudiant/année. Si une ancienne distribution ne peut pas être reliée à une année académique connue, la migration s'arrête explicitement au lieu d'inventer une valeur ; ces dossiers doivent être vérifiés avant de la relancer.
+
+---
+**Unified release:** The root README supersedes the historical standalone startup and authentication instructions in this module. Do not run historical SQL against your existing database.

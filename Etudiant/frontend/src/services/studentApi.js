@@ -3,13 +3,11 @@ import { updateCurrentProfile } from '../api/authService';
 
 const notificationClient = async (path, options = {}) => {
   const baseURL =
-    import.meta.env.VITE_STUDENT_API_URL || 'http://localhost:5001/api';
-  const token = localStorage.getItem('token');
+    '/api';
   const response = await fetch(`${baseURL}${path}`, {
     ...options,
     headers: {
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
   });
@@ -49,7 +47,7 @@ export function createStudentApi(user) {
     },
 
     async updateProfile(payload) {
-      const { data } = await updateCurrentProfile({
+      const data = await updateCurrentProfile({
         nom: user?.nom || user?.full_name || '',
         email: user?.email || '',
         telephone: payload.phone ?? '',
@@ -59,7 +57,8 @@ export function createStudentApi(user) {
 
     async getDossiers() {
       const { data } = await apiClient.get('/operations/tracking');
-      return { dossiers: data, activeDossier: data[0] || null };
+      const dossiers=data.map(row=>({...row,dossier_id:row.id,dossier_number:row.document_number,withdrawal_date:row.withdrawn_at}));
+      return { dossiers, activeDossier: dossiers[0] || null };
     },
 
     async getInternships() {

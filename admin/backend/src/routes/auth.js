@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
+import session from '../security/session.cjs';
 import { pool } from '../config/db.js';
 import { requireAuth } from '../middlewares/auth.js';
 
 const router = Router();
-const roleNames = { ADMIN: 'admin', STUDENT: 'etudiant', SUPERVISOR: 'encadrant', RESPONSABLE: 'admin' };
+const roleNames = session.roles;
 
 async function findUser(userId) {
   const result = await pool.query(
@@ -23,21 +23,23 @@ async function findUser(userId) {
   const user = result.rows[0];
   if (!user) return null;
   user.role = roleNames[user.db_role] || user.db_role.toLowerCase();
+  user.dbRole = user.db_role;
   delete user.db_role;
   return user;
 }
 
-function createToken(user) {
-  return jwt.sign({ id: user.id, role: user.role, email: user.email }, process.env.JWT_SECRET, { expiresIn: '8h' });
-}
+function validEmail(email) { return typeof email === 'string' && email.trim().length <= 150 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()); }
+function validPassword(password) { return typeof password === 'string' && password.length >= 8 && Buffer.byteLength(password) <= 72; }
+function validText(value,max) { return typeof value === 'string' && value.trim().length > 0 && value.trim().length <= max; }
 
 router.post('/register', async (req, res, next) => {
-  const { fullName, email, password, level, specialty = '', registrationNumber, departmentId } = req.body;
-  if (!fullName?.trim() || !email?.includes('@') || !password || password.length < 8 || !registrationNumber?.trim()) {
+  const { fullName, email, password, level, registrationNumber, departmentId } = req.body;
+  if (!validText(fullName,150) || !validEmail(email) || !validPassword(password) || !validText(registrationNumber,50) || !['Licence','Master'].includes(level) || (departmentId && (!Number.isSafeInteger(Number(departmentId)) || Number(departmentId)<1))) {
     return res.status(400).json({ message: 'Nom, e-mail, matricule et mot de passe d’au moins 8 caractères requis.' });
   }
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     let department = departmentId;
     if (!department) {
@@ -45,9 +47,11 @@ router.post('/register', async (req, res, next) => {
       department = defaultDepartment.rows[0]?.department_id;
     }
     if (!department) {
-      await client.query('ROLLBACK');
+      await client?.query('ROLLBACK').catch(() => {});
       return res.status(400).json({ message: 'Aucun département académique n’est configuré.' });
     }
+    const duplicate=await client.query('SELECT user_id FROM users WHERE lower(email)=lower($1)',[email.trim()]);
+    if(duplicate.rowCount)throw Object.assign(new Error('Cet e-mail est déjà utilisé.'),{status:409});
     const passwordHash = await bcrypt.hash(password, 12);
     const created = await client.query(
       `INSERT INTO users(full_name,email,password_hash,role)
@@ -60,31 +64,35 @@ router.post('/register', async (req, res, next) => {
       [created.rows[0].user_id, department, registrationNumber.trim(), level || null]
     );
     await client.query('COMMIT');
+    client.release();client=null;
     const user = await findUser(created.rows[0].user_id);
-    return res.status(201).json({ token: createToken(user), user });
+    session.issue(req,res,user.id);
+    return res.status(201).json({ user });
   } catch (error) {
-    await client.query('ROLLBACK');
+    await client?.query('ROLLBACK').catch(() => {});
     if (error.code === '23505') return res.status(409).json({ message: 'Cet e-mail ou matricule est déjà utilisé.' });
     return next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
 router.post('/login', async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    if (!email || !password) return res.status(400).json({ message: 'E-mail et mot de passe requis.' });
+    if (!validEmail(email) || typeof password !== 'string' || !password || Buffer.byteLength(password)>72) return res.status(400).json({ message: 'E-mail et mot de passe requis.' });
     const result = await pool.query(
       `SELECT user_id,password_hash,is_active FROM users WHERE lower(email)=lower($1)`,
       [email.trim()]
     );
     const row = result.rows[0];
-    if (!row || !row.is_active || !(await bcrypt.compare(password, row.password_hash))) {
+    if (result.rows.length !== 1 || !row.is_active || !(await bcrypt.compare(password, row.password_hash))) {
       return res.status(401).json({ message: 'Identifiants incorrects ou compte désactivé.' });
     }
     const user = await findUser(row.user_id);
-    res.json({ token: createToken(user), user });
+    if (!user?.actif || !Object.hasOwn(roleNames,user.dbRole)) return res.status(401).json({message:'Compte indisponible.'});
+    session.issue(req,res,user.id);
+    res.json({ user });
   } catch (error) {
     next(error);
   }
@@ -102,32 +110,46 @@ router.get('/me', requireAuth, async (req, res, next) => {
 
 router.put('/profile', requireAuth, async (req, res, next) => {
   const { nom, email, telephone, specialite, niveau, anneeAcademique } = req.body;
-  if (!nom?.trim() || !email?.includes('@')) return res.status(400).json({ message: 'Nom et e-mail valide requis.' });
-  const client = await pool.connect();
+  if (!validText(nom,150) || !validEmail(email)) return res.status(400).json({ message: 'Nom et e-mail valide requis.' });
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     await client.query(
       `UPDATE users SET full_name=$1,email=$2,phone=$3 WHERE user_id=$4`,
       [nom.trim(), email.trim().toLowerCase(), telephone || null, req.user.id]
     );
-    if (req.user.role === 'etudiant') {
-      await client.query(
-        `UPDATE students SET study_level=COALESCE($1,study_level),academic_year=COALESCE($2,academic_year)
-         WHERE user_id=$3`,
-        [niveau || null, anneeAcademique || null, req.user.id]
-      );
-    } else if (req.user.role === 'encadrant') {
+    if (req.user.role === 'encadrant') {
       await client.query(`UPDATE supervisors SET specialization=$1 WHERE user_id=$2`, [specialite || null, req.user.id]);
     }
     await client.query('COMMIT');
+    client.release();client=null;
     const user = await findUser(req.user.id);
     res.json(user);
   } catch (error) {
-    await client.query('ROLLBACK');
+    await client?.query('ROLLBACK').catch(() => {});
     next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
+router.post('/logout', (req,res) => { session.logout(req,res); res.status(204).end(); });
+router.put('/password', requireAuth, async (req,res,next) => {
+  try {
+    const { current, next: replacement } = req.body;
+    if (typeof current !== 'string' || Buffer.byteLength(current)>72 || !validPassword(replacement)) return res.status(400).json({message:'Mot de passe invalide.'});
+    const result = await pool.query('SELECT password_hash FROM users WHERE user_id=$1',[req.user.id]);
+    if (!result.rows[0] || !(await bcrypt.compare(current,result.rows[0].password_hash))) return res.status(400).json({message:'Mot de passe actuel incorrect.'});
+    const hash = await bcrypt.hash(replacement,12);
+    const updated = await pool.query('UPDATE users SET password_hash=$1 WHERE user_id=$2 AND password_hash=$3',[hash,req.user.id,result.rows[0].password_hash]);
+    if (!updated.rowCount) return res.status(409).json({message:'Réessayez.'});
+    session.revokeUser(req.user.id); session.issue(req,res,req.user.id);
+    res.json({success:true});
+  } catch(err) { next(err); }
+});
+router.get('/departments', async (_req,res,next) => {
+  try { const result=await pool.query('SELECT department_id,department_name FROM departments ORDER BY department_name'); res.json(result.rows); }
+  catch(err) { next(err); }
+});
 export default router;

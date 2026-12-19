@@ -1,10 +1,4 @@
-const express = require("express");
-const { authenticate, requireRole } = require("../middleware/authMiddleware");
-const { login, register, me } = require("../controllers/authController");
-
+const express = require('express');
 const router = express.Router();
-router.post("/login", login);
-router.post("/register", register);
-router.get("/me", authenticate, requireRole("SUPERVISOR"), me);
-
+router.use((_req,res) => res.status(410).json({message:'Use the shared /api/auth endpoint.'}));
 module.exports = router;

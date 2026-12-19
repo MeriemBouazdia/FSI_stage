@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import XLSX from 'xlsx';
+import writeExcelFile from 'write-excel-file/node';
 import { pool } from '../config/db.js';
 import { requireAuth, allowRoles } from '../middlewares/auth.js';
 
@@ -30,7 +30,9 @@ router.get('/dashboard', allowRoles('admin'), async (_req,res,next)=>{
       (SELECT COUNT(*) FROM document_distributions) AS distributed,
       (SELECT COUNT(*) FROM document_distributions WHERE status='returned') AS returned,
       (SELECT COUNT(*) FROM document_distributions WHERE status='distributed') AS held,
-      (SELECT COUNT(*) FROM document_sheets WHERE status='available') AS available`);
+      (SELECT COUNT(*) FROM document_sheets WHERE status='available') AS available,
+      (SELECT COUNT(*) FROM transmissions WHERE status IN ('sent','pending')) AS pending_requests,
+      (SELECT COUNT(*) FROM applications WHERE status='PENDING') AS pending_applications`);
     const activities=await pool.query(`(SELECT 'document' AS type,d.withdrawn_at AS date,'Retrait de document' AS title, u.full_name AS detail
       FROM document_distributions d JOIN students s ON s.student_id=d.student_id JOIN users u ON u.user_id=s.user_id
       ORDER BY d.withdrawn_at DESC LIMIT 5)
@@ -45,10 +47,10 @@ router.get('/dashboard', allowRoles('admin'), async (_req,res,next)=>{
 
 router.get('/', allowRoles('admin'), async (_req,res,next)=>{
   try {
-    const roles=await pool.query(`SELECT role,COUNT(*)::int AS value FROM users GROUP BY role`);
+    const [roles,domains,states]=await Promise.all([pool.query(`SELECT role,COUNT(*)::int AS value FROM users GROUP BY role`),pool.query(`SELECT COALESCE(domain,'Non renseigné') AS label,COUNT(*)::int AS value FROM internship_offers GROUP BY domain`),pool.query(`SELECT status::text AS label,COUNT(*)::int AS value FROM applications GROUP BY status`)]);
     res.json({
-      parDomaine:[],
-      parStatut:[],
+      parDomaine:domains.rows,
+      parStatut:states.rows,
       parRole:roles.rows.map(r=>({label:r.role,value:r.value})),
     });
   }catch(e){next(e);}
@@ -99,8 +101,9 @@ router.post('/distribute', allowRoles('admin'), async (req,res,next)=>{
     return res.status(400).json({message:'Sélectionnez un étudiant et un numéro valides.'});
   }
   if(typeof signatureData!=='string' || !/^data:image\/png;base64,/i.test(signatureData)) return res.status(400).json({message:'Une signature électronique valide est requise.'});
-  const client=await pool.connect();
+  let client;
   try {
+    client=await pool.connect();
     await client.query('BEGIN');
     const sheet=await client.query(`SELECT id,status FROM document_sheets WHERE id=$1 FOR UPDATE`,[sheetId]);
     if(!sheet.rowCount) throw Object.assign(new Error('Fiche documentaire introuvable.'),{status:404});
@@ -128,10 +131,10 @@ router.post('/distribute', allowRoles('admin'), async (req,res,next)=>{
     await client.query('COMMIT');
     res.status(201).json(dist.rows[0]);
   }catch(e){
-    await client.query('ROLLBACK');
+    await client?.query('ROLLBACK');
     if(e.code==='23505') return res.status(409).json({message:'Ce numéro est déjà attribué ou cet étudiant a déjà reçu son numéro pour cette année académique.'});
     next(e);
-  }finally{client.release();}
+  }finally{client?.release();}
 });
 
 router.post('/return/:distributionId', allowRoles('admin'), async (req,res,next)=>{
@@ -142,8 +145,9 @@ router.post('/return/:distributionId', allowRoles('admin'), async (req,res,next)
     new Date(`${returnedAt}T00:00:00Z`).toISOString().slice(0,10)!==returnedAt) {
     return res.status(400).json({message:'Saisissez une date réelle de retour au format AAAA-MM-JJ.'});
   }
-  const client=await pool.connect();
+  let client;
   try {
+    client=await pool.connect();
     await client.query('BEGIN');
     const dist=await client.query(`SELECT d.id,d.status
       FROM document_distributions d WHERE d.id=$1 FOR UPDATE`,[req.params.distributionId]);
@@ -155,7 +159,7 @@ router.post('/return/:distributionId', allowRoles('admin'), async (req,res,next)
       VALUES($1,'returned',$2)`,[req.params.distributionId,req.user.id]);
     await client.query('COMMIT');
     res.json({message:'Document marqué comme retourné.',distributionId:req.params.distributionId});
-  }catch(e){await client.query('ROLLBACK');next(e);}finally{client.release();}
+  }catch(e){await client?.query('ROLLBACK');next(e);}finally{client?.release();}
 });
 
 router.get('/tracking', allowRoles('admin','etudiant'), async (req,res,next)=>{
@@ -191,9 +195,9 @@ router.get('/tracking/export', allowRoles('admin'), async (_req,res,next)=>{
       'Heure retour':r.returned_at ? new Date(r.returned_at).toLocaleTimeString('fr-FR') : '',
       'Statut document':r.status==='returned'?'Retourné':r.status==='distributed'?'Distribué':'Disponible'
     }));
-    const wb=XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Suivi documents');
-    const buffer=XLSX.write(wb,{type:'buffer',bookType:'xlsx'});
+    const headers=Object.keys(rows[0]||{'Numéro du document':'','Nom':'','Prénom':'','Matricule':'','Année académique':'','Date retrait':'','Heure retrait':'','Statut signature':'','Date retour':'','Heure retour':'','Statut document':''});
+    const cells=[headers,...rows.map(row=>headers.map(h=>String(row[h]??'')))];
+    const buffer=await writeExcelFile(cells).toBuffer();
     res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition','attachment; filename="suivi_documents.xlsx"');
     res.send(buffer);

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { translations } from "../translations";
 import AppRoutes from "../routes/AppRoutes";
-import { getCurrentUser } from "../api/authService";
+import { getSession, logout, goToLogin, goToWorkspace } from "../../../../shared/auth-client.mjs";
 import "../styles/global.css";
 import "../styles/home.css";
 import "../styles/auth.css";
@@ -27,23 +27,16 @@ function normalizeStudentUser(user) {
 
 export default function App() {
   const [lang, setLang] = useState(() => {
-    return localStorage.getItem("appLang") || "fr";
+    const saved=localStorage.getItem("appLang");return Object.hasOwn(translations,saved)?saved:"fr";
   });
 
   const [darkMode, setDarkMode] = useState(() => {
     const savedTheme = localStorage.getItem("appDarkMode");
-    return savedTheme ? JSON.parse(savedTheme) : false;
+    return savedTheme === "true";
   });
 
   const [currentUser, setCurrentUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(
-    () => Boolean(localStorage.getItem("token"))
-  );
-
-  const [view, setView] = useState(() => {
-    return localStorage.getItem("currentView") || "home";
-  });
-
+  const [authLoading,setAuthLoading]=useState(true);
   useEffect(() => {
     localStorage.setItem("appLang", lang);
     document.documentElement.lang = lang;
@@ -61,59 +54,19 @@ export default function App() {
     }
   }, [darkMode]);
 
-  useEffect(() => {
-    let active = true;
-    localStorage.removeItem("currentUser");
-    const clearSession = () => {
-      localStorage.removeItem("token");
-      setCurrentUser(null);
-      setView("login");
+  useEffect(()=>{
+    let active=true;
+    const unauthorized=()=>goToLogin();
+    window.addEventListener('fsi:unauthorized',unauthorized);
+    getSession().then(user=>{
+      if(!active)return;
+      if(user.dbRole!=="STUDENT")return goToWorkspace(user);
+      setCurrentUser(normalizeStudentUser(user));
       setAuthLoading(false);
-    };
-    const onUnauthorized = () => clearSession();
-    window.addEventListener("fsi:unauthorized", onUnauthorized);
-
-    if (!localStorage.getItem("token")) {
-      setAuthLoading(false);
-      return () => window.removeEventListener("fsi:unauthorized", onUnauthorized);
-    }
-
-    getCurrentUser()
-      .then((user) => {
-        if (!active) return;
-        if (user?.role !== "etudiant") {
-          clearSession();
-          return;
-        }
-        setCurrentUser(normalizeStudentUser(user));
-        setView("dashboard");
-      })
-      .catch(() => {
-        if (active) clearSession();
-      })
-      .finally(() => {
-        if (active) setAuthLoading(false);
-      });
-
-    return () => {
-      active = false;
-      window.removeEventListener("fsi:unauthorized", onUnauthorized);
-    };
-  }, []);
-
-  const handleLoginSuccess = ({ token, user }) => {
-    localStorage.setItem("token", token);
-    setCurrentUser(normalizeStudentUser(user));
-    setView("dashboard");
-    localStorage.setItem("currentView", "dashboard");
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    setCurrentUser(null);
-    setView("login");
-    localStorage.setItem("currentView", "login");
-  };
+    }).catch(()=>{if(active)goToLogin()});
+    return ()=>{active=false;window.removeEventListener('fsi:unauthorized',unauthorized)};
+  },[]);
+  const handleLogout=async()=>{try{await logout();goToLogin();}catch{window.alert("Déconnexion impossible. Réessayez.");}};
 
   const activePrimary = "var(--cyan-primary, #0d9488)";
 
@@ -211,15 +164,15 @@ export default function App() {
 
       <AppRoutes
         authLoading={authLoading}
-        view={currentUser ? "dashboard" : view}
+        view="dashboard"
         currentUser={currentUser}
         t={translations[lang]}
         lang={lang}
         setLang={setLang}
         darkMode={darkMode}
         setDarkMode={setDarkMode}
-        onNavigate={setView}
-        onLoginSuccess={handleLoginSuccess}
+        onNavigate={goToLogin}
+        onLoginSuccess={goToWorkspace}
         onLogout={handleLogout}
       />
     </div>

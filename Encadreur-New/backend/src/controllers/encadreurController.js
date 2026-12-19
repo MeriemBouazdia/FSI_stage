@@ -5,17 +5,7 @@ const getSupervisor = async (userId) => {
     "SELECT supervisor_id,department_id FROM supervisors WHERE user_id=$1",
     [userId]
   );
-  if (!result.rows.length) {
-    const department = await pool.query("SELECT department_id FROM departments ORDER BY department_id LIMIT 1");
-    if (!department.rows.length) {
-      throw new Error("No department is configured");
-    }
-    const created = await pool.query(
-      "INSERT INTO supervisors (user_id,department_id) VALUES ($1,$2) RETURNING supervisor_id,department_id",
-      [userId, department.rows[0].department_id]
-    );
-    return created.rows[0];
-  }
+  if (!result.rows.length) throw Object.assign(new Error("Supervisor profile not configured."), {status:403});
   return result.rows[0];
 };
 
@@ -134,10 +124,10 @@ const createTransmission = async (req, res, next) => {
   const client = await pool.connect();
   try {
     const { studentIds } = req.body;
-    if (!Array.isArray(studentIds) || !studentIds.length) {
+    if (!Array.isArray(studentIds) || !studentIds.length || studentIds.length>500) {
       return res.status(400).json({ message: "At least one student must be selected" });
     }
-    const ids = [...new Set(studentIds.map((id) => Number(id)).filter(Number.isInteger))];
+    const ids = [...new Set(studentIds.map((id) => Number(id)).filter(id=>Number.isSafeInteger(id)&&id>0&&id<=2147483647))];
     if (!ids.length || ids.length !== studentIds.length) {
       return res.status(400).json({ message: "Student IDs must be unique integers" });
     }
@@ -147,6 +137,7 @@ const createTransmission = async (req, res, next) => {
     const valid = await client.query(
       `SELECT s.student_id
        FROM students s
+       JOIN users u ON u.user_id=s.user_id AND u.is_active=TRUE AND u.role='STUDENT'
        LEFT JOIN student_projects sp ON sp.student_id=s.student_id
        WHERE s.student_id=ANY($1::int[])
          AND (sp.supervisor_id=$2 OR s.department_id=$3)
@@ -168,6 +159,7 @@ const createTransmission = async (req, res, next) => {
         [transmissionId, studentId]
       );
     }
+    await client.query("INSERT INTO notifications(user_id,title,message) SELECT user_id,'Nouvelle transmission','Une liste d’étudiants a été transmise.' FROM users WHERE role='ADMIN' AND is_active");
     await client.query("COMMIT");
     res.status(201).json({
       message: "Transmission sent successfully",

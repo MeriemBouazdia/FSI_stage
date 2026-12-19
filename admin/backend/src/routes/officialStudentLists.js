@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import multer from 'multer';
 import path from 'node:path';
-import XLSX from 'xlsx';
+import {readSheet} from 'read-excel-file/node';
+import {parse as parseCsv} from 'csv-parse/sync';
 import { pool } from '../config/db.js';
 import { requireAuth, allowRoles } from '../middlewares/auth.js';
 
@@ -43,7 +44,7 @@ const COLUMN_ALIASES = {
   surname: new Set(['nom', 'nom de famille', 'surname', 'last name', 'family name']),
 };
 
-function parseOfficialList(file) {
+export async function parseOfficialList(file) {
   const extension = path.extname(file.originalname).toLowerCase();
   if (!['.xlsx', '.csv'].includes(extension)) {
     return { error: 'Formats acceptés : Excel .xlsx ou CSV.' };
@@ -55,20 +56,21 @@ function parseOfficialList(file) {
     return { error: 'Le fichier CSV contient des données invalides.' };
   }
 
-  let workbook;
-  try {
-    const source = extension === '.csv' ? file.buffer.toString('utf8') : file.buffer;
-    workbook = XLSX.read(source, { type: extension === '.csv' ? 'string' : 'buffer', raw: false, WTF: true });
-  } catch {
-    return { error: 'Impossible de lire le fichier. Vérifiez le format et réessayez.' };
-  }
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  if (!sheet) return { error: 'Le fichier ne contient aucune feuille de calcul.' };
   let rows;
   try {
-    rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '', blankrows: true });
+    if(extension==='.csv'){
+      const source=file.buffer.toString('utf8');
+      const first=source.split(/\r?\n/)[0];
+      const delimiter=first.includes(';')&&!first.includes(',')?';':',';
+      rows=parseCsv(source,{bom:true,delimiter,relax_column_count:true,max_record_size:20000});
+    }else{
+      rows=await readSheet(file.buffer);
+      rows=rows.map(row=>row.map(cell=>cell==null?'':String(cell)));
+      if(rows.length>maxRows+1)return {error:'La feuille dépasse les limites autorisées.'};
+    }
+    if(rows.some(row=>row.length>100))return {error:'Trop de colonnes.'};
   } catch {
-    return { error: 'Impossible de lire les lignes du fichier.' };
+    return {error:'Impossible de lire le fichier. Vérifiez le format et réessayez.'};
   }
   if (rows.length < 2) return { error: 'La feuille doit contenir une ligne d’en-têtes et au moins un étudiant.' };
   if (rows.length - 1 > maxRows) return { error: `La liste ne peut pas dépasser ${maxRows} lignes.` };
@@ -229,11 +231,12 @@ router.post('/import', receiveImport, async (req, res, next) => {
     return res.status(400).json({ message: 'L’année académique est obligatoire (20 caractères maximum).' });
   }
   if (!req.file) return res.status(400).json({ message: 'Sélectionnez un fichier Excel .xlsx ou CSV.' });
-  const parsed = parseOfficialList(req.file);
+  const parsed = await parseOfficialList(req.file);
   if (parsed.error) return res.status(400).json({ message: parsed.error });
 
-  const client = await pool.connect();
+  let client;
   try {
+    client=await pool.connect();
     await client.query('BEGIN');
     const created = await client.query(
       `INSERT INTO official_student_lists(academic_year,source_filename,imported_by)
@@ -269,10 +272,10 @@ router.post('/import', receiveImport, async (req, res, next) => {
       entries: parsed.entries,
     });
   } catch (error) {
-    await client.query('ROLLBACK');
+    await client?.query('ROLLBACK').catch(()=>{});
     next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
@@ -302,19 +305,20 @@ router.get('/:id', async (req, res, next) => {
 
 router.post('/:id/confirm', async (req, res, next) => {
   if (!validId(req.params.id)) return res.status(400).json({ message: 'Identifiant de liste invalide.' });
-  const client = await pool.connect();
+  let client;
   try {
+    client=await pool.connect();
     await client.query('BEGIN');
     const list = await client.query(
       `SELECT list_id,academic_year,status FROM official_student_lists WHERE list_id=$1 FOR UPDATE`,
       [req.params.id]
     );
     if (!list.rowCount) {
-      await client.query('ROLLBACK');
+      await client?.query('ROLLBACK').catch(()=>{});
       return res.status(404).json({ message: 'Liste officielle introuvable.' });
     }
     if (list.rows[0].status !== 'draft') {
-      await client.query('ROLLBACK');
+      await client?.query('ROLLBACK').catch(()=>{});
       return res.status(409).json({ message: 'Seule une liste en prévisualisation peut être confirmée.' });
     }
     const quality = await client.query(
@@ -324,7 +328,7 @@ router.post('/:id/confirm', async (req, res, next) => {
       [req.params.id]
     );
     if (!quality.rows[0].total_rows || quality.rows[0].invalid_rows) {
-      await client.query('ROLLBACK');
+      await client?.query('ROLLBACK').catch(()=>{});
       return res.status(409).json({
         message: 'Corrigez les lignes manquantes, dupliquées ou incohérentes avant de confirmer.',
         totalRows: quality.rows[0].total_rows,
@@ -345,13 +349,13 @@ router.post('/:id/confirm', async (req, res, next) => {
     await client.query('COMMIT');
     res.json(confirmed.rows[0]);
   } catch (error) {
-    await client.query('ROLLBACK');
+    await client?.query('ROLLBACK').catch(()=>{});
     if (error.code === '23505') {
       return res.status(409).json({ message: 'Une liste vient d’être confirmée pour cette année. Actualisez l’historique.' });
     }
     next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 });
 

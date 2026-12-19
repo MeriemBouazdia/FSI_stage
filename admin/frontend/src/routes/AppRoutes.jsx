@@ -1,4 +1,9 @@
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, Navigate } from "react-router-dom";
+import UsersManager from "../features/users/components/UsersManager";
+import ResponsableDashboard from "../../../../Responsable/frontend/src/ResponsableDashboard";
+import { useAuth } from "../context/AuthContext";
+import { destination } from "../../../../shared/auth-client.mjs";
+import { useEffect } from "react";
 import ProtectedRoute from "./ProtectedRoute";
 import MainLayout from "../components/layout/MainLayout";
 import DashboardLayout from "../components/layout/DashboardLayout";
@@ -36,7 +41,13 @@ import DocumentTrackingPage from "../features/documents/pages/DocumentTrackingPa
 import InternshipRequestsPage from "../features/supervision/pages/InternshipRequestsPage";
 import OfficialStudentListsPage from "../features/students/pages/OfficialStudentListsPage";
 
-const ALL = ["etudiant", "encadrant", "admin"];
+const ALL = ["etudiant", "encadrant", "admin","responsable"];
+function WorkspaceRedirect() {
+  const {user}=useAuth();
+  const path=destination(user);
+  useEffect(()=>{if(user&&["STUDENT","SUPERVISOR"].includes(user.dbRole)) window.location.replace(path)},[user,path]);
+  return ["ADMIN","RESPONSABLE"].includes(user?.dbRole)?<Navigate to={path} replace/>:null;
+}
 
 export default function AppRoutes() {
   return (
@@ -51,12 +62,14 @@ export default function AppRoutes() {
 
       <Route element={<ProtectedRoute roles={ALL} />}>
         <Route element={<DashboardLayout />}>
-          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/dashboard" element={<WorkspaceRedirect />} />
+          <Route element={<ProtectedRoute roles={["admin"]} />}><Route path="/admin/dashboard" element={<Dashboard />} /></Route>
+          <Route element={<ProtectedRoute roles={["responsable"]} />}><Route path="/responsable/dashboard" element={<ResponsableDashboard />} /></Route>
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
 
-          <Route element={<ProtectedRoute roles={["etudiant", "admin"]} />}>
+          <Route element={<ProtectedRoute roles={["etudiant", "admin","responsable"]} />}>
             <Route path="/stages" element={<StagesPage />} />
             <Route path="/stages/:id" element={<StageDetailsPage />} />
           </Route>
@@ -69,7 +82,8 @@ export default function AppRoutes() {
             <Route path="/evaluation" element={<MyEvaluationPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute roles={["admin"]} />}>
+          <Route element={<ProtectedRoute roles={["admin","responsable"]} />}>
+            <Route path="/applications/all" element={<AdminApplicationsPage />} />
             <Route path="/stages/new" element={<CreateStagePage />} />
             <Route path="/stages/:id/edit" element={<CreateStagePage />} />
           </Route>
@@ -88,12 +102,12 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={["admin"]} />}>
             <Route path="/users/students" element={<StudentsPage />} />
             <Route path="/users/teachers" element={<TeachersPage />} />
+            <Route path="/users/responsables" element={<UsersManager role="responsable" title="Responsables"/>} />
             <Route path="/users/administrators" element={<AdministratorsPage />} />
             <Route path="/students/official-lists" element={<OfficialStudentListsPage />} />
             <Route path="/documents/review" element={<AdminDocumentsPage />} />
             <Route path="/documents/required" element={<RequiredDocumentsAdminPage />} />
             <Route path="/documents/tracking" element={<DocumentTrackingPage />} />
-            <Route path="/applications/all" element={<AdminApplicationsPage />} />
             <Route path="/academic" element={<AcademicPage />} />
             <Route path="/campaigns" element={<CampaignsPage />} />
             <Route path="/statistics" element={<StatisticsPage />} />

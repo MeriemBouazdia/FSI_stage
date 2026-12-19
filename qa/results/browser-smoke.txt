@@ -1,0 +1,5 @@
+admin http://127.0.0.1:5088/admin/dashboard Gestion des stages | 1 | A | Test Admin |  | STAGEPRO · ADMINISTRATION |  | Espace administrateur |  | Pilotez la plateforme de gestion des stages depuis un seul espace : comptes, documents, offres, JS_ERRORS []
+student http://127.0.0.1:5088/student/dashboard FR | AR | EN | 🌙 | Gestion des Stages | Espace Étudiant | T | Test Student | Matricule : TEST-20 | Tableau de bord | Mes documents | Retirer les documents | Déposer les documents signés | Suivi de mon dossi JS_ERRORS []
+supervisor http://127.0.0.1:5088/encadreur/dashboard/ Gestion des Stages |  | Encadreur Portal |  | Tableau de bord | Étudiants | Projets | Sélection | Transmissions | Suivi | Rapports / Reports | Évaluations / Evaluations | Déconnexion |  | University Internshi JS_ERRORS []
+responsable http://127.0.0.1:5088/responsable/dashboard Gestion des stages | 1 | R | Test Responsable | Espace Responsable |  | Coordination des stages, publication des offres et gestion des candidatures. |  | Offres de stage | Candidatures |  | Étudiants ac JS_ERRORS []
+Arabic RTL, dark preference and registration form passed.

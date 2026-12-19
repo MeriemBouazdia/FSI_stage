@@ -47,3 +47,6 @@ Thumbs.db
 # User uploaded files
 **/uploads/*
 !**/uploads/.gitkeep
+
+# Next static build
+**/out/

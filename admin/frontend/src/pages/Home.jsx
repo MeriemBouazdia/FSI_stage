@@ -1,3 +1,5 @@
+import {usePortalPreferences} from "../features/auth/portalText";
+import PortalControls from "../features/auth/components/PortalControls";
 import { Link } from "react-router-dom";
 import {
   ArrowDown,
@@ -17,6 +19,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 
 const SPACES = [
+ {title:"Responsable",icon:Landmark,description:["Consulter les indicateurs de coordination des stages."]},
   {
     title: "Étudiant",
     icon: GraduationCap,
@@ -58,8 +61,11 @@ const STEPS = [
 
 export default function Home() {
   const { user } = useAuth();
+  const prefs=usePortalPreferences(),{t}=prefs;
+  if(prefs.lang!=="fr")return <section className="mx-auto max-w-5xl space-y-8 py-16"><PortalControls {...prefs}/><h1 className="text-5xl font-bold text-teal-700">{t.title}</h1><p className="text-xl">{t.desc}</p><div className="flex gap-4"><Link className="rounded bg-slate-900 p-4 text-white" to={user?"/dashboard":"/login"}>{t.submit}</Link>{!user&&<Link className="rounded border p-4" to="/register">{t.register}</Link>}</div></section>;
   return (
     <div className="mx-auto max-w-7xl space-y-20 py-8 sm:py-12 lg:space-y-28 lg:py-16">
+      <PortalControls {...prefs}/>
       <section className="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr]">
         <div className="space-y-7">
           <div className="inline-flex items-center gap-2 rounded-full border border-teal-100 bg-teal-50 px-3 py-1.5 text-sm font-semibold text-teal-800">
@@ -162,7 +168,7 @@ export default function Home() {
           </h2>
           <p className="mt-3 text-slate-600">Les bons outils pour accompagner chaque étape du suivi administratif.</p>
         </div>
-        <ul className="grid gap-5 md:grid-cols-3">
+        <ul className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
           {SPACES.map(({ title, icon: Icon, description }, index) => (
             <li
               key={title}

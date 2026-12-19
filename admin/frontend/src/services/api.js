@@ -1,14 +1,9 @@
 import axios from "axios";
 
 // true = données de démonstration en mémoire (sans back-end). Mettre false pour utiliser l'API.
-export const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
+export const USE_MOCK = false;
 
-export const http = axios.create({ baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api" });
-http.interceptors.request.use((cfg) => {
-  const token = localStorage.getItem("token");
-  if (token) cfg.headers.Authorization = `Bearer ${token}`;
-  return cfg;
-});
+export const http = axios.create({ baseURL: "/api" });
 http.interceptors.response.use(
   (response) => response,
   (error) => {

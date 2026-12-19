@@ -16,7 +16,7 @@ export const onPhotoChange = (fn) => { window.addEventListener(EVT, fn); return 
 export const displayName = (u) => (u?.nom || "").trim() || (u?.email || "").split("@")[0] || "Utilisateur";
 // Initiale : première lettre de l'e-mail, en majuscule (sinon du nom)
 export const initial = (u) => ((u?.email || u?.nom || "?").trim()[0] || "?").toUpperCase();
-export const ROLE_LABELS = { etudiant: "Étudiant", encadrant: "Encadrant", admin: "Administrateur" };
+export const ROLE_LABELS = { etudiant: "Étudiant", encadrant: "Encadrant", admin: "Administrateur", responsable:"Responsable" };
 
 // Redimensionne l'image choisie (carré 256 px, JPEG) pour qu'elle reste légère
 export function resizeImage(file, size = 256) {

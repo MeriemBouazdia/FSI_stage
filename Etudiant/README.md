@@ -173,3 +173,6 @@ cd C:\Users\bouaz\Desktop\Stage\Etudiant\frontend
 npm run build
 npm run preview
 ```
+
+---
+**Unified release:** The root README supersedes the historical standalone startup and authentication instructions in this module. Do not run historical SQL against your existing database.

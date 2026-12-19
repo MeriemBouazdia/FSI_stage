@@ -27,6 +27,7 @@ module.exports = function adminApiProxy(req, res) {
     }
   );
 
+  upstream.setTimeout(10000,()=>upstream.destroy(new Error('Upstream timeout')));
   upstream.on('error', (error) => {
     console.error('Admin API proxy error:', error);
     if (!res.headersSent) {

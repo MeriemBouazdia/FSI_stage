@@ -135,7 +135,7 @@ export default function StudentSidebar({
               </button>
             );
           })}
-        </nav>
+        <a className="sidebar-nav-item" href="/stages">{lang==="ar"?"عروض التربص":lang==="en"?"Internship offers":"Offres de stage"}</a><a className="sidebar-nav-item" href="/applications">{lang==="ar"?"طلباتي":lang==="en"?"My applications":"Mes candidatures"}</a><a className="sidebar-nav-item" href="/reports">{lang==="ar"?"تقاريري":lang==="en"?"My reports":"Mes rapports"}</a><a className="sidebar-nav-item" href="/evaluation">{lang==="ar"?"تقييمي":lang==="en"?"My evaluation":"Mon évaluation"}</a></nav>
 
         <div className="sidebar-footer">
           <button

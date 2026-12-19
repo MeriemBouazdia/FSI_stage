@@ -11,7 +11,7 @@ export default function ReportUpload({ onUpload }) {
     if (file.type !== "application/pdf") return setErr("Le rapport doit être un fichier PDF.");
     if (file.size > 10 * 1024 * 1024) return setErr("Le rapport ne doit pas dépasser 10 Mo.");
     setErr("");
-    await onUpload(file);
+    try{await onUpload(file)}catch(e){return setErr(e.response?.data?.message||e.message)}
     setFile(null);
     e.target.reset();
   };

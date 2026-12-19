@@ -9,7 +9,7 @@ export default function ReferenceSection({ kind, title }) {
   const remove = async (i) => { await academicService.remove(kind, i.id); reload(); };
   return (
     <PageState loading={loading} error={error}>
-      <ReferenceList title={title} items={data || []} onAdd={add} onRemove={remove} />
+      <ReferenceList title={title} items={data || []} onAdd={kind==="departements"?add:undefined} />
     </PageState>
   );
 }

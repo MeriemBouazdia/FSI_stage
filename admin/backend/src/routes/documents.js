@@ -17,8 +17,9 @@ const upload = multer({
   storage,
   limits:{fileSize:10*1024*1024},
   fileFilter:(_req,file,cb) => {
-    const ok = ['application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(file.mimetype);
-    cb(ok ? null : new Error('Format accepté : PDF, DOC ou DOCX.'),ok);
+    const types={'.pdf':'application/pdf','.doc':'application/msword','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
+    const ok=types[path.extname(file.originalname).toLowerCase()]===file.mimetype;
+    cb(ok ? null : Object.assign(new Error('Format accepté : PDF, DOC ou DOCX.'),{status:400}),ok);
   }
 });
 
@@ -123,13 +124,18 @@ router.post('/', allowRoles('etudiant'), upload.single('file'), async (req,res,n
       return res.status(400).json({message:'Document ou type invalide.'});
     }
     try {
+      const handle=await fs.promises.open(path.join(uploadDir,req.file.filename),'r');
+      let buffer;
+      try {buffer=Buffer.alloc(8);await handle.read(buffer,0,8,0);} finally {await handle.close();}
+      const ext=path.extname(req.file.filename);
+      if((ext==='.pdf'&&buffer.subarray(0,5).toString()!=='%PDF-')||(ext==='.docx'&&buffer.subarray(0,2).toString()!=='PK')||(ext==='.doc'&&buffer.toString('hex')!=='d0cf11e0a1b11ae1'))throw Object.assign(new Error('Contenu du fichier invalide.'),{status:400});
       client=await pool.connect();
       await client.query('BEGIN');
       const student=await client.query(`SELECT s.student_id,s.student_number,s.academic_year,u.full_name
         FROM students s JOIN users u ON u.user_id=s.user_id WHERE s.user_id=$1
         FOR SHARE OF s,u`,[req.user.id]);
       if(!student.rowCount) {
-        await client.query('ROLLBACK');
+        await client?.query('ROLLBACK');
         await fs.promises.unlink(path.join(uploadDir,req.file.filename)).catch((error)=>console.error('Unable to remove student upload without a profile:',error));
         return res.status(404).json({message:'Profil étudiant introuvable.'});
       }
@@ -164,13 +170,13 @@ router.post('/', allowRoles('etudiant'), upload.single('file'), async (req,res,n
       }
       await client.query('COMMIT');
       committed=true;
-      if(previousStorageFilename&&previousStorageFilename!==req.file.filename) {
+      if(previousStorageFilename&&path.basename(previousStorageFilename)===previousStorageFilename&&previousStorageFilename!==req.file.filename) {
         await fs.promises.unlink(path.join(uploadDir,previousStorageFilename))
           .catch((error)=>{if(error.code!=='ENOENT')console.error('Unable to remove replaced student document:',error);});
       }
       res.status(201).json(result.rows[0]);
     } catch(e){
-      if(client&&!committed) await client.query('ROLLBACK').catch((error)=>console.error('Unable to roll back student document upload:',error));
+      if(client&&!committed) await client?.query('ROLLBACK').catch((error)=>console.error('Unable to roll back student document upload:',error));
       if(!committed&&req.file) await fs.promises.unlink(path.join(uploadDir,req.file.filename))
         .catch((error)=>{if(error.code!=='ENOENT')console.error('Unable to remove failed student document upload:',error);});
       next(e);
@@ -204,6 +210,7 @@ router.get('/:id/file', async (req,res,next) => {
     if(req.user.role !== 'admin' && Number(d.student_user_id) !== Number(req.user.id)) {
       return res.status(403).json({message:'Accès interdit.'});
     }
+    if(!d.storage_filename||path.basename(d.storage_filename)!==d.storage_filename)return res.status(404).json({message:'Document introuvable.'});
     res.download(path.join(uploadDir,d.storage_filename),d.original_filename);
   } catch(e){next(e);}
 });

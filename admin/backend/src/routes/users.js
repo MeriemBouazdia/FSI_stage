@@ -4,8 +4,8 @@ import { pool } from '../config/db.js';
 import { requireAuth, allowRoles } from '../middlewares/auth.js';
 
 const router = Router();
-const toDatabaseRole = { etudiant: 'STUDENT', encadrant: 'SUPERVISOR', admin: 'ADMIN' };
-const toAppRole = { ADMIN: 'admin', STUDENT: 'etudiant', SUPERVISOR: 'encadrant', RESPONSABLE: 'admin' };
+const toDatabaseRole = { etudiant: 'STUDENT', encadrant: 'SUPERVISOR', admin: 'ADMIN', responsable:'RESPONSABLE' };
+const toAppRole = { ADMIN: 'admin', STUDENT: 'etudiant', SUPERVISOR: 'encadrant', RESPONSABLE: 'responsable' };
 router.use(requireAuth);
 
 router.get('/', allowRoles('admin'), async (req, res, next) => {
@@ -50,23 +50,24 @@ router.get('/', allowRoles('admin'), async (req, res, next) => {
 
 router.post('/', allowRoles('admin'), async (req, res, next) => {
   const { nom, email, password, role = 'etudiant', matricule, niveau, anneeAcademique, specialite, telephone, departmentId } = req.body;
-  const dbRole = toDatabaseRole[role];
-  if (!nom?.trim() || !email?.includes('@') || !dbRole || !password || password.length < 8) {
+  const dbRole = Object.hasOwn(toDatabaseRole,role) ? toDatabaseRole[role] : null;
+  if (typeof nom!=='string'||!nom.trim()||nom.length>150||typeof email!=='string'||!email.includes('@')||email.length>150||!dbRole||typeof password!=='string'||password.length<8||Buffer.byteLength(password)>72) {
     return res.status(400).json({ message: 'Nom, e-mail, rôle et mot de passe d’au moins 8 caractères requis.' });
   }
   if (role === 'etudiant' && !matricule?.trim()) {
     return res.status(400).json({ message: 'Le matricule étudiant est obligatoire.' });
   }
-  const client = await pool.connect();
+  let client;
   try {
+    client=await pool.connect();
     await client.query('BEGIN');
     let profileDepartmentId = departmentId;
-    if (role !== 'admin' && !profileDepartmentId) {
+    if (['etudiant','encadrant'].includes(role) && !profileDepartmentId) {
       const department = await client.query('SELECT department_id FROM departments ORDER BY department_id LIMIT 1');
       profileDepartmentId = department.rows[0]?.department_id;
     }
-    if (role !== 'admin' && !profileDepartmentId) {
-      await client.query('ROLLBACK');
+    if (['etudiant','encadrant'].includes(role) && !profileDepartmentId) {
+      await client?.query('ROLLBACK');
       return res.status(400).json({ message: 'Aucun département académique n’est configuré.' });
     }
     const passwordHash = await bcrypt.hash(password, 12);
@@ -90,19 +91,20 @@ router.post('/', allowRoles('admin'), async (req, res, next) => {
     await client.query('COMMIT');
     res.status(201).json({ id: created.rows[0].user_id, nom: nom.trim(), email: email.trim().toLowerCase(), role, actif: true, matricule: matricule || null });
   } catch (error) {
-    await client.query('ROLLBACK');
+    await client?.query('ROLLBACK');
     if (error.code === '23505') return res.status(409).json({ message: 'Cet e-mail ou matricule est déjà utilisé.' });
     next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
-router.put('/:id', async (req, res, next) => {
+router.put('/:id', allowRoles('admin'), async (req, res, next) => {
   const { nom, email, telephone, matricule, niveau, anneeAcademique, specialite } = req.body;
-  if (!nom?.trim() || !email?.includes('@')) return res.status(400).json({ message: 'Nom et e-mail valide requis.' });
-  const client = await pool.connect();
+  if (typeof nom!=='string'||!nom.trim()||nom.length>150||typeof email!=='string'||!email.includes('@')||email.length>150) return res.status(400).json({ message: 'Nom et e-mail valide requis.' });
+  let client;
   try {
+    client=await pool.connect();
     await client.query('BEGIN');
     const updated = await client.query(
       `UPDATE users SET full_name=$1,email=$2,phone=$3 WHERE user_id=$4
@@ -110,7 +112,7 @@ router.put('/:id', async (req, res, next) => {
       [nom.trim(), email.trim().toLowerCase(), telephone || null, req.params.id]
     );
     if (!updated.rowCount) {
-      await client.query('ROLLBACK');
+      await client?.query('ROLLBACK');
       return res.status(404).json({ message: 'Utilisateur introuvable.' });
     }
     const role = toAppRole[updated.rows[0].db_role];
@@ -128,17 +130,17 @@ router.put('/:id', async (req, res, next) => {
     const { db_role, ...user } = updated.rows[0];
     res.json({ ...user, role: toAppRole[db_role] || db_role.toLowerCase() });
   } catch (error) {
-    await client.query('ROLLBACK');
+    await client?.query('ROLLBACK');
     if (error.code === '23505') return res.status(409).json({ message: 'Cet e-mail ou matricule est déjà utilisé.' });
     next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
 router.patch('/:id/toggle', allowRoles('admin'), async (req, res, next) => {
   try {
-    if (Number(req.params.id) === req.user.id) return res.status(400).json({ message: 'Vous ne pouvez pas désactiver votre propre compte.' });
+    if (Number(req.params.id) === Number(req.user.id)) return res.status(400).json({ message: 'Vous ne pouvez pas désactiver votre propre compte.' });
     const result = await pool.query(
       `UPDATE users SET is_active=NOT is_active WHERE user_id=$1
        RETURNING user_id AS id,full_name AS nom,email,role::text AS db_role,is_active AS actif`,

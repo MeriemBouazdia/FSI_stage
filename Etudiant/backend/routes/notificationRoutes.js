@@ -1,31 +1,9 @@
 const express = require('express');
-const jwt = require('jsonwebtoken');
 const { pool } = require('../config/db');
-
+const { requireAuth } = require('../../../admin/backend/src/security/session.cjs');
 const router = express.Router();
-
-function requireStudent(req, res, next) {
-  const authorization = req.headers.authorization;
-  if (!authorization?.startsWith('Bearer ')) {
-    return res.status(401).json({ message: 'Authentification requise.' });
-  }
-
-  try {
-    const user = jwt.verify(authorization.slice(7), process.env.JWT_SECRET);
-    if (user.role !== 'etudiant') {
-      return res.status(403).json({ message: 'Accès réservé aux étudiants.' });
-    }
-    if (!Number.isSafeInteger(Number(user.id)) || Number(user.id) <= 0) {
-      return res.status(401).json({ message: 'Session invalide.' });
-    }
-    req.user = user;
-    return next();
-  } catch {
-    return res.status(401).json({ message: 'Session invalide ou expirée.' });
-  }
-}
-
-router.use(requireStudent);
+// Notifications are scoped to the authenticated account for every role.
+router.use(requireAuth);
 
 router.get('/', async (req, res, next) => {
   try {

@@ -1,0 +1,77 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> fsi-stage@2.0.0 test
+> node scripts/workspace.mjs test
+
+
+=== admin/backend / test ===
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> stagepro-api@1.0.0 test
+> node --test tests/*.test.mjs
+
+✔ one login derives all four canonical roles and destination from database, ignores submitted role (54.622324ms)
+✔ wrong password, malformed credentials and anonymous API denied (7.515913ms)
+✔ all four dashboard endpoints load only with the correct role (15.520673ms)
+✔ server HTML route protection and legacy login redirect (7.06964ms)
+✔ privilege escalation via users PUT and document review denied; Responsable cannot manage users (9.88119ms)
+✔ notifications use own account, no cross-account read and no foreign ID update (5.097276ms)
+✔ registration always creates STUDENT with matricule; missing fields rejected (307.397988ms)
+✔ disabled accounts and changed database roles are enforced without new login (3.071241ms)
+✔ logout invalidates the old session on the server (1.736048ms)
+✔ password change rotates session and rejects old password (943.365447ms)
+✔ valid CSV import preserves text matricules and accents (5.222996ms)
+✔ XLSX parser round trip preserves leading zero text IDs (45.947412ms)
+✔ malformed spreadsheets are rejected (0.378942ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1779.323439
+
+=== Etudiant/backend / test ===
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> gestion-stages-backend@1.0.0 test
+> node --test
+
+✔ Admin proxy forwards API path, query, bearer token, method, and body (22.601921ms)
+✔ notification reads use only the authenticated student id (358.257447ms)
+✔ anonymous access denied, other roles only have own notifications (3.577814ms)
+✔ a student can only mark their own notification as read (3.242569ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 556.219831
+
+=== Encadreur-New/backend / test ===
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> backend@1.0.0 test
+> node --test ../../admin/backend/tests/integration.test.mjs
+
+✔ one login derives all four canonical roles and destination from database, ignores submitted role (70.325501ms)
+✔ wrong password, malformed credentials and anonymous API denied (11.125616ms)
+✔ all four dashboard endpoints load only with the correct role (21.907463ms)
+✔ server HTML route protection and legacy login redirect (9.048403ms)
+✔ privilege escalation via users PUT and document review denied; Responsable cannot manage users (13.276059ms)
+✔ notifications use own account, no cross-account read and no foreign ID update (6.137104ms)
+✔ registration always creates STUDENT with matricule; missing fields rejected (303.518588ms)
+✔ disabled accounts and changed database roles are enforced without new login (3.467148ms)
+✔ logout invalidates the old session on the server (1.812664ms)
+✔ password change rotates session and rejects old password (900.473164ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1706.643401

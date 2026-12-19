@@ -47,7 +47,7 @@ router.get('/', allowRoles('admin', 'encadrant'), async (req, res, next) => {
 
 router.post('/', allowRoles('encadrant'), async (req, res, next) => {
   const inputIds = req.body.studentIds;
-  if (!Array.isArray(inputIds) || !inputIds.length) {
+  if (!Array.isArray(inputIds) || !inputIds.length || inputIds.length>500) {
     return res.status(400).json({ message: 'Sélectionnez au moins un étudiant.' });
   }
   const studentUserIds = [...new Set(inputIds.map(Number))];
@@ -55,15 +55,16 @@ router.post('/', allowRoles('encadrant'), async (req, res, next) => {
     return res.status(400).json({ message: 'La sélection des étudiants est invalide.' });
   }
 
-  const client = await pool.connect();
+  let client;
   try {
+    client=await pool.connect();
     await client.query('BEGIN');
     const supervisor = await client.query(
-      `SELECT supervisor_id FROM supervisors WHERE user_id=$1 FOR SHARE`,
+      `SELECT supervisor_id,department_id FROM supervisors WHERE user_id=$1 FOR SHARE`,
       [req.user.id]
     );
     if (!supervisor.rowCount) {
-      await client.query('ROLLBACK');
+      await client?.query('ROLLBACK');
       return res.status(403).json({ message: 'Profil encadrant introuvable.' });
     }
 
@@ -71,11 +72,12 @@ router.post('/', allowRoles('encadrant'), async (req, res, next) => {
       `SELECT s.student_id,s.user_id
        FROM students s JOIN users u ON u.user_id=s.user_id
        WHERE s.user_id=ANY($1::int[]) AND u.role='STUDENT' AND u.is_active=TRUE
+       AND (s.department_id=$2 OR EXISTS(SELECT 1 FROM student_projects sp WHERE sp.student_id=s.student_id AND sp.supervisor_id=$3) OR EXISTS(SELECT 1 FROM supervisor_assignments sa JOIN internships i ON i.internship_id=sa.internship_id JOIN applications a ON a.application_id=i.application_id WHERE a.student_id=s.student_id AND sa.supervisor_id=$3))
        FOR SHARE OF s,u`,
-      [studentUserIds]
+      [studentUserIds,supervisor.rows[0].department_id,supervisor.rows[0].supervisor_id]
     );
     if (students.rowCount !== studentUserIds.length) {
-      await client.query('ROLLBACK');
+      await client?.query('ROLLBACK');
       return res.status(400).json({ message: 'Un ou plusieurs étudiants sont introuvables ou désactivés.' });
     }
 
@@ -106,12 +108,12 @@ router.post('/', allowRoles('encadrant'), async (req, res, next) => {
       submitted_at: transmission.rows[0].submitted_at,
     });
   } catch (error) {
-    await client.query('ROLLBACK').catch((rollbackError) => {
+    await client?.query('ROLLBACK').catch((rollbackError) => {
       console.error('Unable to roll back internship request submission:', rollbackError);
     });
     next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 });
 

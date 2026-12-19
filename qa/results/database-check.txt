@@ -1,0 +1,6 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> fsi-stage@2.0.0 db:check
+> node scripts/db-check.mjs
+
+Read-only database check unavailable: ECONNREFUSED

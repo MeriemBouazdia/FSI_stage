@@ -23,6 +23,7 @@ import {
 const actions = [
   { title: "Gestion des étudiants", desc: "Créer, modifier, consulter et désactiver les comptes étudiants.", to: "/users/students", icon: GraduationCap, tag: "Comptes" },
   { title: "Gestion des encadrants", desc: "Administrer les comptes des enseignants et encadrants.", to: "/users/teachers", icon: UserRoundCheck, tag: "Comptes" },
+  { title: "Responsables", desc:"Gérer les comptes des responsables de stage.",to:"/users/responsables",icon:ShieldCheck,tag:"Sécurité" },
   { title: "Administrateurs", desc: "Ajouter ou modifier les comptes administrateurs.", to: "/users/administrators", icon: ShieldCheck, tag: "Sécurité" },
   { title: "Listes officielles des étudiants", desc: "Importer, vérifier et confirmer les listes étudiantes par année académique.", to: "/students/official-lists", icon: GraduationCap, tag: "Étudiants" },
   { title: "Dossiers des étudiants", desc: "Consulter les documents déposés, vérifier les formulaires et notifier les étudiants.", to: "/documents/review", icon: FileText, tag: "Documents" },
@@ -30,8 +31,8 @@ const actions = [
   { title: "Numérotation et retraits", desc: "Gérer les numéros spéciaux, signatures, retraits et retours des documents.", to: "/documents/tracking", icon: Archive, tag: "Documents" },
   { title: "Offres de stage", desc: "Consulter les offres publiées, filtrer et gérer leur état.", to: "/stages", icon: BriefcaseBusiness, tag: "Stages" },
   { title: "Candidatures", desc: "Suivre toutes les candidatures et leurs décisions.", to: "/applications/all", icon: Inbox, tag: "Stages" },
-  { title: "Référentiel académique", desc: "Gérer les départements, spécialités et promotions.", to: "/academic", icon: Landmark, tag: "Paramètres" },
-  { title: "Campagnes de stage", desc: "Créer les périodes de stage et activer ou clôturer une campagne.", to: "/campaigns", icon: CalendarDays, tag: "Paramètres" },
+  { title: "Référentiel académique", desc: "Gérer les départements et consulter les spécialités et promotions existantes.", to: "/academic", icon: Landmark, tag: "Paramètres" },
+  { title: "Campagnes de stage", desc: "Consulter l’état de disponibilité de cette fonctionnalité.", to: "/campaigns", icon: CalendarDays, tag: "Paramètres" },
   { title: "Paramètres de la plateforme", desc: "Personnaliser la langue, le thème, les couleurs et les préférences de sécurité.", to: "/settings", icon: Settings, tag: "Configuration" },
   { title: "Statistiques", desc: "Analyser les offres, candidatures, utilisateurs et documents.", to: "/statistics", icon: BarChart3, tag: "Rapports" },
 ];
@@ -49,6 +50,7 @@ export default function AdminDashboard() {
   const stats = useFetch(operationsService.dashboard, []);
   const data = stats.data || {};
   const pending = data.pending_requests == null ? null : Number(data.pending_requests);
+  const pendingApps=data.pending_applications==null?null:Number(data.pending_applications);
   const busy = stats.loading;
   const error = stats.error;
 
@@ -96,7 +98,7 @@ export default function AdminDashboard() {
     </section>
 
     <section>
-      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5"><div className="flex items-center gap-3"><Clock3 aria-hidden="true" className="h-7 w-7 shrink-0 text-amber-700" /><div><h3 className="font-bold text-amber-950">Candidatures à examiner</h3><p className="text-sm text-amber-800">{pending == null ? "Statistique indisponible" : `${pending} candidature(s) en attente`}</p></div></div><Link to="/applications/all" className="mt-4 inline-block text-sm font-semibold text-amber-900 underline underline-offset-4">Consulter les candidatures</Link></div>
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5"><div className="flex items-center gap-3"><Clock3 aria-hidden="true" className="h-7 w-7 shrink-0 text-amber-700" /><div><h3 className="font-bold text-amber-950">Candidatures à examiner</h3><p className="text-sm text-amber-800">{pendingApps == null ? "Statistique indisponible" : `${pendingApps} candidature(s) en attente`}</p></div></div><Link to="/applications/all" className="mt-4 inline-block text-sm font-semibold text-amber-900 underline underline-offset-4">Consulter les candidatures</Link></div>
     </section>
   </div>;
 }

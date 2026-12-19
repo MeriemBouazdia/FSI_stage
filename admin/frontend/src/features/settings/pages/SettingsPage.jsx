@@ -1,3 +1,4 @@
+import { changePassword as savePassword } from "../../../../../../shared/auth-client.mjs";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
@@ -25,18 +26,19 @@ export default function SettingsPage() {
   useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [hash]);
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme;
+    localStorage.setItem("appLang",settings.language); localStorage.setItem("appDarkMode", JSON.stringify(settings.theme==="dark")); document.documentElement.dir=settings.language==="ar"?"rtl":"ltr";
     document.documentElement.style.setProperty("--sp-accent", accents[settings.accent]?.value || accents.indigo.value);
     document.documentElement.dataset.compact = settings.compact ? "true" : "false";
     localStorage.setItem("stagepro-settings", JSON.stringify(settings));
   }, [settings]);
   const update = (key, value) => { setSettings(s => ({ ...s, [key]: value })); setSaved(false); };
   const save = () => { localStorage.setItem("stagepro-settings", JSON.stringify(settings)); setSaved(true); };
-  const changePassword = (e) => {
+  const changePassword = async (e) => {
     e.preventDefault();
     if (!passwords.current || passwords.next.length < 8 || passwords.next !== passwords.confirm) {
       setSecurityMessage("Vérifiez le mot de passe actuel, la confirmation et utilisez au moins 8 caractères."); return;
     }
-    setSecurityMessage("Cette interface est prête. Le changement réel du mot de passe doit être relié à l’API d’authentification de l’établissement.");
+    try { await savePassword(passwords.current,passwords.next); setPasswords({current:"",next:"",confirm:""}); setSecurityMessage("Mot de passe modifié. Les autres sessions ont été fermées."); } catch(err) { setSecurityMessage(err.message); }
   };
   return <div className="mx-auto max-w-5xl space-y-6">
     <header><p className="text-xs font-bold uppercase tracking-[.18em] text-indigo-600">StagePro · Préférences</p><h1 className="mt-2 text-3xl font-bold text-slate-900">Paramètres</h1><p className="mt-2 text-sm text-slate-500">Personnalisez votre expérience, vos notifications et vos préférences de sécurité.</p></header>

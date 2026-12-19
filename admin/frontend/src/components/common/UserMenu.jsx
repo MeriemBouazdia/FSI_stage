@@ -68,7 +68,7 @@ export default function UserMenu() {
             <Link key={to} to={to} role="menuitem" className={ITEM}><Icon aria-hidden="true" className="h-5 w-5 shrink-0" />{label}</Link>
           ))}
           <hr className="my-1 border-slate-200" />
-          <button type="button" role="menuitem" className={ITEM} onClick={() => { logout(); navigate("/login"); }}>
+          <button type="button" role="menuitem" className={ITEM} onClick={async () => { try { await logout(); } catch { window.alert("Déconnexion impossible. Réessayez."); } }}>
             <LogOut aria-hidden="true" className="h-5 w-5 shrink-0" />Déconnexion
           </button>
         </div>

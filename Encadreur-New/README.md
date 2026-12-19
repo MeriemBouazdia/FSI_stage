@@ -54,3 +54,6 @@ All Encadreur routes require `Authorization: Bearer <JWT>`.
 4. Call `GET /api/encadreur/transmissions`.
 
 The backend uses a PostgreSQL transaction to create the transmission and insert unique selected students. Foreign keys connect transmissions to supervisors and students.
+
+---
+**Unified release:** The root README supersedes the historical standalone startup and authentication instructions in this module. Do not run historical SQL against your existing database.

@@ -1,0 +1,2 @@
+# Responsable
+The role is recognized directly from users.role = RESPONSABLE. The dashboard is compiled into the existing Admin Vite application at /responsable/dashboard. It reads aggregate counts from /api/responsable/dashboard and links to shared offer/application pages. The supplied SQL explicitly permits ADMIN and RESPONSABLE to publish offers and review applications. No Admin-only user or document privileges are granted to this role. See root README.

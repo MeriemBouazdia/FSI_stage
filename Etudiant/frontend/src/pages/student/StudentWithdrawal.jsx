@@ -256,7 +256,7 @@ export default function StudentWithdrawal({
             <h3>{strings.step1Title}</h3>
           </div>
         </div>
-        <p className="section-helper-text">{strings.step1Desc}</p>
+        <p className="section-helper-text">{activeLang==="ar"?"يتم تخصيص رقم الملف وتسجيل السحب لدى الإدارة.":activeLang==="en"?"The administration assigns dossier numbers and records withdrawals.":"L’administration attribue le numéro de dossier et enregistre le retrait."}</p>
 
         {dossier?.dossier_number ? (
           <div className="dossier-summary-box">
@@ -283,31 +283,12 @@ export default function StudentWithdrawal({
             )}
           </div>
         ) : (
-          <button
-            type="button"
-            className="btn-primary-action"
-            onClick={handleRequestClick}
-            disabled={requesting}
-          >
-            {requesting ? (
-              <Loader2 size={17} className="spin-icon" />
-            ) : (
-              <FilePlus2 size={17} />
-            )}
-            <span>{requesting ? strings.requesting : strings.requestBtn}</span>
-          </button>
+          <p role="status">{activeLang==="ar"?"يرجى التواصل مع الإدارة لتخصيص رقم الملف.":activeLang==="en"?"Contact the administration for a dossier number.":"Contactez l’administration pour obtenir votre numéro de dossier."}</p>
         )}
       </div>
 
       <div className="withdrawal-card">
-        <SignaturePad
-          onConfirm={handleConfirmSignature}
-          disabled={submitting}
-          darkMode={darkMode}
-          initialSignature={dossier?.signature_data || null}
-          lang={activeLang}
-          t={t}
-        />
+        <p>{activeLang==="ar"?"يتم تسجيل التوقيع والاستلام بواسطة الإدارة.":activeLang==="en"?"Receipt and signature are recorded by the administration.":"La signature et la remise des documents sont enregistrées par l’administration."}</p>
 
         {typeof onNavigateTab === 'function' && (
           <div className="withdrawal-actions-row">

@@ -4,15 +4,16 @@ import Button from "../../../components/common/Button";
 
 // Champs propres à chaque rôle
 const EXTRA = {
-  etudiant: [["formation", "Formation"], ["specialite", "Spécialité"]],
-  encadrant: [["departement", "Département"], ["telephone", "Téléphone"]],
-  admin: [],
+  etudiant: [["telephone","Téléphone"]],
+  encadrant: [["specialite", "Spécialité"], ["telephone", "Téléphone"]],
+  admin: [["telephone","Téléphone"]],
+  responsable:[["telephone","Téléphone"]],
 };
 
 export default function ProfileForm() {
   const { user, updateProfile } = useAuth();
   const fields = [["nom", "Nom"], ["email", "E-mail"], ...EXTRA[user.role]];
-  const [f, setF] = useState(Object.fromEntries(fields.map(([k]) => [k, user[k] || ""])));
+  const [f, setF] = useState(Object.fromEntries(fields.map(([k]) => [k, user[k] || (k==="telephone"?user.phone:"") || ""])));
   const [msg, setMsg] = useState("");
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
@@ -20,8 +21,7 @@ export default function ProfileForm() {
     e.preventDefault();
     if (!f.nom.trim()) return setMsg("Le nom est obligatoire.");
     if (!f.email.includes("@")) return setMsg("Saisissez un e-mail valide.");
-    await updateProfile(f);
-    setMsg("Profil enregistré.");
+    try{await updateProfile(f);setMsg("Profil enregistré.");}catch(e){setMsg(e.response?.data?.message||e.message);}
   };
 
   return (

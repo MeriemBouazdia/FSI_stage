@@ -90,7 +90,7 @@ export default function Sidebar({ onClose, returnFocusTo }) {
         </Link>
         <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="Navigation principale">
           {links.map(([to, label]) => (
-            <NavLink key={to} to={to} end className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${isActive ? "bg-brand text-white" : "text-slate-700 hover:bg-slate-100"}`}>
+            to.startsWith("/student/")||to.startsWith("/encadreur/")?<a key={to} href={to} className="block rounded p-3">{label}</a>:<NavLink key={to} to={to} end className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${isActive ? "bg-brand text-white" : "text-slate-700 hover:bg-slate-100"}`}>
               {(() => {
                 const Icon = to === "/" ? Home : (ICONS[to] || BriefcaseBusiness);
                 return <Icon aria-hidden="true" className="h-5 w-5 shrink-0" />;
