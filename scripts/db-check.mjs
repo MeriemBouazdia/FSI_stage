@@ -1,4 +1,4 @@
-import pool from '../admin/backend/src/config/pool.cjs';
+import pool from '../backend/src/config/pool.cjs';
 const contract={
  users:'user_id full_name email password_hash role phone is_active',
  departments:'department_id department_name',

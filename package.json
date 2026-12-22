@@ -1,13 +1,15 @@
 {
-  "name":"fsi-stage",
-  "version":"2.0.0",
-  "private":true,
-  "engines":{"node":">=22.12"},
-  "scripts":{
-    "setup":"node scripts/workspace.mjs install",
-    "build":"node scripts/workspace.mjs build",
-    "test":"node scripts/workspace.mjs test",
-    "start":"node admin/backend/src/server.js",
-    "db:check":"node scripts/db-check.mjs"
+  "name": "fsi-stage",
+  "version": "2.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "setup": "node scripts/workspace.mjs install",
+    "build": "node scripts/workspace.mjs build",
+    "test": "node scripts/workspace.mjs test",
+    "start": "node backend/src/server.js",
+    "db:check": "node scripts/db-check.mjs"
   }
 }

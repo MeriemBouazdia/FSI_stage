@@ -50,3 +50,6 @@ Thumbs.db
 
 # Next static build
 **/out/
+backend/.env
+backend/uploads/
+**/node_modules/
